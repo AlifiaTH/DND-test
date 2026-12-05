@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Dungeon Master</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#15110d;--panel:#211b15;--panel2:#2a221a;--ink:#ecdfc6;--muted:#a3937a;--gold:#d6a84c;--red:#c4553f;--green:#77b15f;--blue:#6f9fd6;--line:#3a2f24}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(ellipse at top,#2b2018 0%,#120e0b 70%) fixed;color:var(--ink);font-family:'EB Garamond',Georgia,serif;font-size:18px}
+button{font-family:inherit;cursor:pointer}
+.app{display:grid;grid-template-columns:300px 1fr;height:100vh;height:100dvh;max-width:1280px;margin:0 auto}
+aside{border-right:1px solid var(--line);padding:18px 16px;overflow-y:auto;background:rgba(0,0,0,.22)}
+main{display:flex;flex-direction:column;min-height:0;min-width:0}
+header{padding:12px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px}
+h1{font-family:Cinzel,serif;font-size:20px;margin:0;color:var(--gold);letter-spacing:1.5px;white-space:nowrap}
+#scene{color:var(--muted);font-style:italic;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;text-align:center}
+.hbtns{display:flex;gap:6px}
+.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:6px 11px;font-size:15px}
+.ghost:hover:not(:disabled){color:var(--ink);border-color:var(--gold)}
+.ghost:disabled{opacity:.4;cursor:default}
+#sheetBtn,#closeSheet{display:none}
+#log{flex:1;overflow-y:auto;padding:22px 24px 10px}
+.msg{margin:0 0 12px;line-height:1.6;animation:fade .35s ease;max-width:780px}
+.msg p{margin:0 0 .7em}.msg p:last-child{margin:0}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.msg.dm{padding-left:14px;border-left:2px solid rgba(214,168,76,.35)}
+.msg.you{margin-left:auto;text-align:right;color:var(--gold);font-style:italic;max-width:620px;white-space:pre-wrap}
+.msg.roll{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;color:var(--muted);background:var(--panel);border:1px solid var(--line);padding:6px 10px;border-radius:6px;display:table;line-height:1.45}
+.msg.roll b{color:var(--ink)}
+.msg.err{color:#f0a493;border:1px solid #5a2a21;background:#2a1511;padding:8px 12px;border-radius:6px}
+.ok{color:var(--green);font-weight:700}.bad{color:var(--red);font-weight:700}
+.msg.sys{font-family:Cinzel,serif;color:var(--gold);text-align:center;font-size:15px;letter-spacing:2px;margin:22px auto 14px;display:flex;align-items:center;gap:12px}
+.msg.sys::before,.msg.sys::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--line),transparent)}
+.msg b{color:#f3e4c4}
+.thinking::after{content:"▍";animation:blink 1s infinite;color:var(--gold)}
+@keyframes blink{50%{opacity:0}}
+#bottom{border-top:1px solid var(--line);padding:10px 18px 14px;background:rgba(0,0,0,.25)}
+#controls{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center;min-height:10px}
+#controls .chip{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:5px 13px;font-size:15px;transition:.15s}
+#controls .chip:hover:not(:disabled){border-color:var(--gold);color:var(--gold)}
+#controls .chip:disabled{opacity:.4;cursor:default}
+#controls .rollbtn{background:var(--gold);color:#1b140c;border:none;border-radius:8px;padding:8px 16px;font-family:Cinzel,serif;font-weight:700;font-size:15px;box-shadow:0 0 18px rgba(214,168,76,.35);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{box-shadow:0 0 4px rgba(214,168,76,.2)}}
+#controls .hint{color:var(--muted);font-size:14px;font-style:italic}
+form{display:flex;gap:8px}
+#in{flex:1;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:11px 14px;font-family:inherit;font-size:17px;outline:none;resize:none;min-height:46px;max-height:140px}
+#in:focus{border-color:var(--gold)}
+.primary{background:var(--gold);color:#1b140c;border:none;border-radius:8px;padding:10px 18px;font-family:Cinzel,serif;font-weight:700;font-size:15px}
+.primary:hover:not(:disabled){filter:brightness(1.1)}
+.primary:disabled{opacity:.5;cursor:default}
+#dice{display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+#dice button{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:6px;padding:2px 9px;font-size:14px}
+#dice button:hover{color:var(--gold);border-color:var(--gold)}
+#dice .tip{margin-left:auto}
+/* sheet */
+.hname{font-family:Cinzel,serif;font-size:21px;color:var(--gold)}
+.muted{color:var(--muted)}
+.bar{position:relative;height:22px;background:var(--panel);border:1px solid var(--line);border-radius:5px;margin:8px 0;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;transition:width .4s}
+.bar.hp i{background:linear-gradient(90deg,#7d2a1f,var(--red))}
+.bar.xp i{background:linear-gradient(90deg,#6b5220,var(--gold));opacity:.7}
+.bar.foe i{background:linear-gradient(90deg,#4b1e18,#8f3a2c)}
+.bar span{position:relative;font-size:13px;padding-left:8px;line-height:20px}
+.kv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0}
+.kv div,.statgrid div{background:var(--panel);border:1px solid var(--line);border-radius:6px;text-align:center;padding:5px 2px}
+.kv span,.statgrid span{display:block;font-size:11px;color:var(--muted);letter-spacing:1px;font-family:Cinzel,serif}
+.kv b{font-size:18px}
+.statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.statgrid b{font-size:19px;display:block;line-height:1.1}
+.statgrid small{color:var(--muted);font-size:13px}
+.statgrid .sv{color:var(--green)}
+aside h4{font-family:Cinzel,serif;font-size:13px;letter-spacing:1.5px;color:var(--gold);margin:18px 0 6px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.pips{font-size:18px;color:var(--blue);letter-spacing:3px}
+aside ul{margin:0;padding-left:18px;font-size:15.5px}
+aside li{margin:3px 0}
+.tag{display:inline-block;font-size:13.5px;border:1px solid var(--line);border-radius:4px;padding:0 6px;margin:2px 4px 2px 0;color:var(--muted)}
+.tag.on{color:var(--green);border-color:#3d5a31}.tag.warn{color:#f0a493;border-color:#5a2a21}
+details{font-size:15.5px;color:var(--muted);line-height:1.45}
+details summary{cursor:pointer;color:var(--ink)}
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(8,6,4,.84);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal.open{display:flex}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px 24px;width:100%;max-width:760px;max-height:94vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.card h2{font-family:Cinzel,serif;color:var(--gold);margin:0 0 4px;text-align:center;letter-spacing:2px}
+.card .sub{text-align:center;color:var(--muted);margin:0 0 10px;font-style:italic}
+.card label{display:flex;justify-content:space-between;align-items:center;font-family:Cinzel,serif;font-size:13px;letter-spacing:1.5px;color:var(--muted);margin:16px 0 6px}
+.card input,.card textarea,.card select{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:9px 12px;font-family:inherit;font-size:17px;outline:none}
+.card textarea{min-height:70px;resize:vertical}
+.choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.choice{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;text-align:left}
+.choice b{display:block;font-family:Cinzel,serif;font-size:14px}
+.choice small{color:var(--muted);font-size:13.5px;line-height:1.3;display:block}
+.choice.sel{border-color:var(--gold);background:#2e2416}
+.mini{background:transparent;border:1px solid var(--line);color:var(--gold);border-radius:6px;padding:2px 10px;font-size:13px}
+.row{display:flex;justify-content:flex-end;gap:10px;margin-top:20px;align-items:center;flex-wrap:wrap}
+.preview{color:var(--muted);font-size:15px;margin-right:auto}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.note{color:var(--muted);font-size:15px;line-height:1.45}
+@media (max-width:860px){
+  .app{grid-template-columns:1fr}
+  aside{display:none;position:fixed;inset:0;z-index:40;background:var(--bg)}
+  aside.open{display:block}
+  #sheetBtn,#closeSheet{display:inline-block}
+  #closeSheet{float:right}
+  #scene{display:none}
+  header{padding:10px 10px;flex-wrap:wrap}
+  h1{font-size:16px}
+  .hbtns{gap:4px}
+  .hbtns .ghost{padding:5px 8px;font-size:13.5px}
+  #log{padding:16px 14px 8px}
+  #bottom{padding:8px 10px 10px}
+  body{font-size:17px}
+  .two{grid-template-columns:1fr}
+  #dice .tip{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside id="aside"><button class="ghost" id="closeSheet">✕ Close</button><div id="sheet"></div></aside>
+  <main>
+    <header>
+      <h1>⚔ AI Dungeon Master</h1>
+      <div id="scene"></div>
+      <div class="hbtns">
+        <button class="ghost" id="sheetBtn">📜 Sheet</button>
+        <button class="ghost" id="undoBtn" title="Undo the last turn">↶ Undo</button>
+        <button class="ghost" id="setBtn" title="Settings">⚙</button>
+        <button class="ghost" id="newBtn">New Campaign</button>
+      </div>
+    </header>
+    <div id="log"></div>
+    <div id="bottom">
+      <div id="controls"></div>
+      <form id="f"><textarea id="in" rows="1" placeholder="What do you do? Speak, act, scheme… (Enter to send, Shift+Enter for a new line)"></textarea><button class="primary" id="sendBtn" type="submit">Act</button></form>
+      <div id="dice">Dice tray:</div>
+    </div>
+  </main>
+</div>
+<div class="modal" id="creator"><div class="card" id="creatorBody"></div></div>
+<div class="modal" id="settings"><div class="card" style="max-width:520px">
+  <h2>Settings</h2>
+  <label>Game password</label>
+  <input id="pwIn" type="password" placeholder="Only needed if the site owner set GAME_PASSWORD">
+  <p class="note">Ask questions out of character by wrapping them in double parentheses, e.g. <i>((how does sneak attack work?))</i>. Your campaign is saved in this browser automatically.</p>
+  <div class="row"><button class="ghost" id="exportBtn">Export save</button><button class="ghost" id="importBtn">Import save</button><input type="file" id="importFile" accept=".json" style="display:none"><button class="primary" id="setClose">Done</button></div>
+</div></div>
+
+<script>
+/* ============ UTILITIES ============ */
+const $=s=>document.querySelector(s);
+const rnd=n=>Math.floor(Math.random()*n)+1;
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const mod=s=>Math.floor((s-10)/2);
+const fmt=n=>(n>=0?'+':'')+n;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function parseDice(e){const m=String(e).replace(/\s/g,'').toLowerCase().match(/^(\d*)d(\d+)((?:[+-]\d*d?\d+)*)$/);if(!m)return null;const n=Math.min(+(m[1]||1),60),s=+m[2];if(n<1||s<2)return null;return{n,s,rest:m[3]||''}}
+// Rolls expressions like "2d6+3", "1d8+3+2d6", "7". crit doubles every die.
+function rollExpr(e,crit){
+  const str=String(e).replace(/\s/g,'').toLowerCase();
+  if(/^-?\d+$/.test(str))return{total:Math.max(0,+str),text:str};
+  const parts=str.match(/[+-]?[^+-]+/g)||[];let total=0;const shown=[];
+  for(const p of parts){const sign=p[0]==='-'?-1:1;const body=p.replace(/^[+-]/,'');
+    const m=body.match(/^(\d*)d(\d+)$/);
+    if(m){let n=Math.min(+(m[1]||1),60);const s=+m[2];if(s<2)continue;if(crit)n*=2;const r=[];for(let i=0;i<n;i++)r.push(rnd(s));total+=sign*r.reduce((a,b)=>a+b,0);shown.push(`${sign<0?'-':''}${n}d${s}[${r.join(',')}]`)}
+    else if(/^\d+$/.test(body)){total+=sign*+body;shown.push(`${sign<0?'-':'+'}${body}`)}}
+  return{total:Math.max(0,total),text:shown.join(' ').replace(/^\+/,'')};
+}
+function md(t){
+  let h=esc(t.trim());
+  h=h.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|[^*\w])\*(?!\s)([^*\n]+?)\*(?!\w)/g,'$1<i>$2</i>');
+  return h.split(/\n{2,}/).map(p=>'<p>'+p.replace(/\n/g,'<br>')+'</p>').join('');
+}
+
+/* ============ RULES DATA ============ */
+const STATS=['STR','DEX','CON','INT','WIS','CHA'];
+const XPN=[0,0,300,900,2700,6500,14000,23000,34000,48000,64000];
+const SLOTS={full:[2,3,6,7,9,10,11,12,14,15],half:[0,2,3,3,6,6,7,7,9,9],pact:[1,2,2,2,2,2,2,2,2,2]};
+const SKILLS={Acrobatics:'DEX',Athletics:'STR','Animal Handling':'WIS',Arcana:'INT',Deception:'CHA',History:'INT',Insight:'WIS',Intimidation:'CHA',Investigation:'INT',Medicine:'WIS',Nature:'INT',Perception:'WIS',Performance:'CHA',Persuasion:'CHA',Religion:'INT','Sleight of Hand':'DEX',Stealth:'DEX',Survival:'WIS'};
+const RACES={
+  Human:{b:{STR:1,DEX:1,CON:1,INT:1,WIS:1,CHA:1},t:'+1 to all abilities. Versatile.'},
+  Elf:{b:{DEX:2,INT:1},t:'Darkvision, Keen Senses (Perception), Fey Ancestry, Trance.'},
+  Dwarf:{b:{CON:2,WIS:1},t:'Darkvision, Dwarven Resilience (poison), Stonecunning.'},
+  Halfling:{b:{DEX:2,CHA:1},t:'Lucky (reroll 1s), Brave, Halfling Nimbleness.'},
+  Gnome:{b:{INT:2,CON:1},t:'Darkvision, Gnome Cunning (adv. on INT/WIS/CHA saves vs magic).'},
+  'Half-Elf':{b:{CHA:2,DEX:1,CON:1},t:'Darkvision, Fey Ancestry, extra skills.'},
+  'Half-Orc':{b:{STR:2,CON:1},t:'Darkvision, Relentless Endurance, Savage Attacks.'},
+  Dragonborn:{b:{STR:2,CHA:1},t:'Fire breath weapon (2d6, DEX save), fire resistance.'},
+  Tiefling:{b:{CHA:2,INT:1},t:'Darkvision, fire resistance, Thaumaturgy.'}
+};
+const CLASSES={
+  Barbarian:{hd:12,prio:['STR','CON','DEX','WIS','CHA','INT'],ac:s=>10+mod(s.DEX)+mod(s.CON),weapon:{name:'Greataxe',dmg:'1d12',stat:'STR'},saves:['STR','CON'],skills:['Athletics','Intimidation','Survival'],features:['Rage (2/long rest): +2 melee damage, resistance to physical damage, advantage on STR checks','Unarmored Defense','Reckless Attack & Danger Sense at level 2'],gear:['Greataxe','Handaxe','Handaxe',"Explorer's Pack"],d:'Raging warrior. Huge HP, hits like a landslide.'},
+  Bard:{hd:8,prio:['CHA','DEX','CON','WIS','INT','STR'],ac:s=>11+mod(s.DEX),weapon:{name:'Rapier',dmg:'1d8',stat:'DEX'},saves:['DEX','CHA'],skills:['Persuasion','Performance','Deception','Insight'],cast:'CHA',type:'full',spells:['Vicious Mockery','Minor Illusion','Healing Word','Dissonant Whispers','Charm Person','Faerie Fire'],features:['Bardic Inspiration (d6, CHA mod uses per long rest)','Jack of All Trades & Song of Rest at level 2'],gear:['Rapier','Lute','Leather Armor',"Entertainer's Pack"],d:'Silver-tongued spellcaster who inspires and charms.'},
+  Cleric:{hd:8,prio:['WIS','CON','STR','CHA','DEX','INT'],ac:()=>18,weapon:{name:'Mace',dmg:'1d6',stat:'STR'},saves:['WIS','CHA'],skills:['Insight','Religion','Medicine'],cast:'WIS',type:'full',spells:['Sacred Flame','Guidance','Spare the Dying','Cure Wounds','Guiding Bolt','Bless','Healing Word'],features:['Life Domain: healing spells restore extra 2 + spell level HP','Channel Divinity (Turn Undead) at level 2'],gear:['Mace','Shield','Chain Mail','Holy Symbol',"Priest's Pack"],d:'Armoured healer channeling divine power.'},
+  Druid:{hd:8,prio:['WIS','CON','DEX','INT','CHA','STR'],ac:s=>13+mod(s.DEX),weapon:{name:'Scimitar',dmg:'1d6',stat:'DEX'},saves:['INT','WIS'],skills:['Nature','Survival','Animal Handling'],cast:'WIS',type:'full',spells:['Produce Flame','Druidcraft','Shillelagh','Healing Word','Entangle','Thunderwave','Speak with Animals'],features:['Druidic language','Wild Shape (2/short rest) at level 2'],gear:['Scimitar','Wooden Shield','Leather Armor','Druidic Focus',"Explorer's Pack"],d:'Nature magic, healing, and shapeshifting.'},
+  Fighter:{hd:10,prio:['STR','CON','DEX','WIS','CHA','INT'],ac:()=>18,weapon:{name:'Longsword',dmg:'1d8',stat:'STR'},saves:['STR','CON'],skills:['Athletics','Perception','Intimidation'],features:['Fighting Style: Defense (+1 AC, included)','Second Wind (1/short rest: bonus action, heal 1d10 + level)','Action Surge at level 2','Extra Attack at level 5'],gear:['Longsword','Shield','Chain Mail','Light Crossbow',"Dungeoneer's Pack"],acBonus:1,d:'Master of arms and armour. Tough and reliable.'},
+  Monk:{hd:8,prio:['DEX','WIS','CON','STR','INT','CHA'],ac:s=>10+mod(s.DEX)+mod(s.WIS),weapon:{name:'Shortsword',dmg:'1d6',stat:'DEX'},saves:['STR','DEX'],skills:['Acrobatics','Stealth','Insight'],features:['Martial Arts: bonus-action unarmed strike (1d4 + DEX)','Unarmored Defense','Ki (2 points) & Flurry of Blows at level 2'],gear:['Shortsword','Darts (10)',"Explorer's Pack"],d:'Swift martial artist fuelled by ki.'},
+  Paladin:{hd:10,prio:['STR','CHA','CON','WIS','DEX','INT'],ac:()=>18,weapon:{name:'Longsword',dmg:'1d8',stat:'STR'},saves:['WIS','CHA'],skills:['Athletics','Persuasion','Insight'],cast:'CHA',type:'half',spells:['Bless','Cure Wounds','Shield of Faith','Divine Favor','Thunderous Smite'],features:['Divine Sense','Lay on Hands (pool of 5 × level HP)','Spellcasting & Divine Smite (expend a slot: +2d8 radiant on a hit) at level 2'],gear:['Longsword','Shield','Chain Mail','Holy Symbol',"Priest's Pack"],d:'Holy knight. Heals, protects, smites.'},
+  Ranger:{hd:10,prio:['DEX','WIS','CON','STR','INT','CHA'],ac:s=>14+Math.min(2,mod(s.DEX)),weapon:{name:'Longbow',dmg:'1d8',stat:'DEX'},saves:['STR','DEX'],skills:['Survival','Perception','Stealth','Nature'],cast:'WIS',type:'half',spells:["Hunter's Mark",'Cure Wounds','Fog Cloud','Ensnaring Strike'],features:['Favored Enemy','Natural Explorer','Spellcasting & Fighting Style at level 2'],gear:['Longbow','Arrows (20)','Shortsword','Shortsword','Scale Mail',"Explorer's Pack"],d:'Wilderness hunter and deadly archer.'},
+  Rogue:{hd:8,prio:['DEX','CON','INT','WIS','CHA','STR'],ac:s=>11+mod(s.DEX),weapon:{name:'Shortsword',dmg:'1d6',stat:'DEX'},saves:['DEX','INT'],skills:['Stealth','Sleight of Hand','Perception','Acrobatics','Deception'],exp:['Stealth','Sleight of Hand'],features:["Sneak Attack (+1d6 per 2 levels, once per turn with advantage or an ally adjacent)","Expertise (Stealth, Sleight of Hand / Thieves' Tools)","Thieves' Cant",'Cunning Action at level 2'],gear:['Shortsword','Shortbow','Arrows (20)','Leather Armor',"Thieves' Tools","Burglar's Pack"],d:'Stealthy, precise, deadly from the shadows.'},
+  Sorcerer:{hd:6,prio:['CHA','CON','DEX','WIS','INT','STR'],ac:s=>13+mod(s.DEX),weapon:{name:'Dagger',dmg:'1d4',stat:'DEX'},saves:['CON','CHA'],skills:['Arcana','Intimidation'],cast:'CHA',type:'full',spells:['Fire Bolt','Ray of Frost','Light','Magic Missile','Shield','Chromatic Orb'],features:['Draconic Bloodline: Draconic Resilience (AC 13 + DEX, +1 HP/level)','Font of Magic & Sorcery Points at level 2'],gear:['Dagger','Dagger','Arcane Focus',"Dungeoneer's Pack"],hpBonus:1,d:'Innate, explosive magic in the blood.'},
+  Warlock:{hd:8,prio:['CHA','CON','DEX','WIS','INT','STR'],ac:s=>11+mod(s.DEX),weapon:{name:'Dagger',dmg:'1d4',stat:'DEX'},saves:['WIS','CHA'],skills:['Arcana','Deception','Intimidation'],cast:'CHA',type:'pact',spells:['Eldritch Blast','Minor Illusion','Hex','Armor of Agathys','Hellish Rebuke'],features:['Otherworldly Patron: The Fiend (temp HP when you drop a foe)','Pact Magic: slots recharge on a short rest','Eldritch Invocations at level 2'],gear:['Dagger','Light Crossbow','Leather Armor','Arcane Focus',"Scholar's Pack"],d:'Bargained with a dark patron for power.'},
+  Wizard:{hd:6,prio:['INT','CON','DEX','WIS','CHA','STR'],ac:s=>10+mod(s.DEX),weapon:{name:'Quarterstaff',dmg:'1d6',stat:'STR'},saves:['INT','WIS'],skills:['Arcana','History','Investigation'],cast:'INT',type:'full',spells:['Fire Bolt','Mage Hand','Light','Magic Missile','Shield','Sleep','Burning Hands','Mage Armor','Detect Magic'],features:['Arcane Recovery (once per day on a short rest, regain slots)','Spellbook','Arcane Tradition at level 2'],gear:['Quarterstaff','Spellbook','Component Pouch',"Scholar's Pack"],d:'Scholar of arcane magic. Fragile but versatile.'}
+};
+const SETTINGS=[
+  {k:'Classic Dungeon',t:'Classic high fantasy: a frontier town with a dark secret, a dungeon beneath the hills, goblins, ancient magic and lost treasure.'},
+  {k:'Gothic Horror',t:'Gothic horror in a mist-shrouded valley ruled by a vampire lord: cursed villages, werewolves, haunted manors and desperate townsfolk.'},
+  {k:'Pirate Seas',t:'Swashbuckling adventure on the Sapphire Sea: pirate crews, naval battles, sea monsters, island ruins and buried treasure.'},
+  {k:'Wild Frontier',t:'A journey into untamed wilds: enchanted forests, feuding fey courts, giants in the mountains and a dragon stirring in its lair.'},
+  {k:'City Intrigue',t:"Intrigue in a sprawling city of spires and slums: thieves' guilds, noble conspiracies, masked assassins and a cult beneath the streets."},
+  {k:'Custom',t:''}
+];
+const NAMES=['Aric','Brenna','Corin','Dahlia','Eldric','Fenna','Garrick','Isolde','Kael','Lyra','Thorne','Wren','Mira','Torvin','Sable','Orin'];
+
+/* ============ STATE ============ */
+const KEY='aidm-save-v1',PWKEY='aidm-pw';
+let G=null,busy=false,UNDO=[];
+const S=()=>G.sheet;
+const profB=l=>2+Math.floor((l-1)/4);
+function save(){try{localStorage.setItem(KEY,JSON.stringify({G,UNDO:UNDO.slice(-6)}))}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.G&&d.G.sheet){G=d.G;UNDO=d.UNDO||[];return true}}catch(e){}return false}
+const logEl=$('#log');
+function draw(k,h){const d=document.createElement('div');d.className='msg '+k;d.innerHTML=h;logEl.appendChild(d);logEl.scrollTop=logEl.scrollHeight;return d}
+function add(k,h){G.log.push({k,h});if(G.log.length>300)G.log.shift();return draw(k,h)}
+function redrawLog(){logEl.innerHTML='';G.log.forEach(m=>draw(m.k,m.h))}
+function rollLine(h,ok){add('roll',`🎲 ${h}${ok===undefined?'':` <span class="${ok?'ok':'bad'}">${ok?'✔':'✘'}</span>`}`)}
+
+/* ============ CHARACTER ============ */
+function rollArray(){let a,sum;do{a=[];for(let i=0;i<6;i++){const r=[rnd(6),rnd(6),rnd(6),rnd(6)].sort((x,y)=>y-x);a.push(r[0]+r[1]+r[2])}sum=a.reduce((x,y)=>x+y,0)}while(sum<70);return a.sort((x,y)=>y-x)}
+function finalStats(c){const st={};CLASSES[c.cls].prio.forEach((s,i)=>st[s]=c.base[i]);const b=RACES[c.race].b;for(const k in b)st[k]+=b[k];return st}
+function calcAC(s){const c=CLASSES[s.cls];return c.ac(s.stats)+(c.acBonus||0)+(s.acMagic||0)}
+function maxSlots(s){const c=CLASSES[s.cls];return c.type?SLOTS[c.type][s.lvl-1]:0}
+function maxSpellLevel(s){const t=CLASSES[s.cls].type;if(!t)return 0;if(t==='half')return s.lvl<2?0:s.lvl<5?1:s.lvl<9?2:3;return Math.min(5,Math.ceil(s.lvl/2))}
+function hpFor(c,st,lvl){const con=mod(st.CON);let hp=c.hd+con;for(let l=2;l<=lvl;l++)hp+=Math.max(1,Math.floor(c.hd/2)+1+con);return hp+(c.hpBonus||0)*lvl}
+function makeSheet(cr){
+  const c=CLASSES[cr.cls],st=finalStats(cr);
+  const s={name:cr.name.trim()||pick(NAMES),race:cr.race,cls:cr.cls,lvl:1,xp:0,stats:st,gold:15,
+    items:[...c.gear,'Healing Potion','Healing Potion','Torch','Rations (5 days)'],conditions:[],death:{s:0,f:0},backstory:cr.backstory||''};
+  s.maxHp=hpFor(c,st,1)+(cr.race==='Dwarf'?1:0);s.hp=s.maxHp;s.ac=calcAC(s);s.slots=maxSlots(s);
+  return s;
+}
+function sheetForAI(){
+  const s=S(),c=CLASSES[s.cls],pb=profB(s.lvl);
+  const out={name:s.name,race:`${s.race} (${RACES[s.race].t})`,class:s.cls,level:s.lvl,xp:s.xp,xp_for_next_level:XPN[s.lvl+1]||null,
+    hp:s.hp,max_hp:s.maxHp,armor_class:s.ac,proficiency_bonus:pb,
+    abilities:Object.fromEntries(STATS.map(k=>[k,`${s.stats[k]} (${fmt(mod(s.stats[k]))})`])),
+    saving_throw_proficiencies:c.saves,skill_proficiencies:c.skills,expertise:c.exp||[],
+    main_weapon:`${s.weapon||c.weapon.name}: ${fmt(mod(s.stats[c.weapon.stat])+pb)} to hit, ${c.weapon.dmg}${fmt(mod(s.stats[c.weapon.stat]))} damage`,
+    class_features:c.features,inventory:groupItems(s.items).map(([n,q])=>q>1?`${n} ×${q}`:n),gold:s.gold,conditions:s.conditions};
+  if(c.type){out.spellcasting={ability:c.cast,save_dc:8+pb+mod(s.stats[c.cast]),spell_attack:fmt(pb+mod(s.stats[c.cast])),known_or_prepared:c.spells,
+    spell_slots_remaining:`${s.slots} of ${maxSlots(s)} (simplified shared pool; max spell level ${maxSpellLevel(s)})`}}
+  if(s.hp<=0)out.death_saves=`${s.death.s} successes, ${s.death.f} failures${s.stable?' (stable)':''}`;
+  if(s.backstory)out.backstory=s.backstory.slice(0,600);
+  return out;
+}
+function groupItems(items){const m=new Map();items.forEach(i=>m.set(i,(m.get(i)||0)+1));return[...m.entries()]}
+function checkLevel(){
+  const s=S(),c=CLASSES[s.cls];
+  while(s.lvl<10&&s.xp>=XPN[s.lvl+1]){
+    s.lvl++;
+    const g=Math.max(1,Math.floor(c.hd/2)+1+mod(s.stats.CON))+(c.hpBonus||0);
+    s.maxHp+=g;s.hp=Math.max(0,s.hp)+g;
+    const ms=maxSlots(s);s.slots=Math.min(ms,s.slots+Math.max(0,ms-SLOTS[c.type||'full'][s.lvl-2]||0));if(!c.type)s.slots=0;
+    let extra='';
+    if(s.lvl===4||s.lvl===8){const k=c.prio[0];s.stats[k]=Math.min(20,s.stats[k]+2);extra=` Ability Score Improvement: <b>+2 ${k}</b>.`}
+    s.ac=calcAC(s);
+    add('sys',`⭐ Level ${s.lvl}`);
+    add('dm',`<p>You feel your power grow. <b>+${g} max HP</b>.${extra}${c.type?` Spell slots: ${s.slots}/${ms}.`:''}</p>`);
+    G.pending.push(`[LEVEL UP] ${s.name} is now level ${s.lvl}. Briefly acknowledge any new class features for this level.`);
+  }
+}
+
+/* ============ HP & CONDITIONS ============ */
+function applyDamage(d,crit,src){
+  const s=S();if(G.over||d<=0)return;
+  if(s.hp<=0){s.stable=false;s.death.f+=crit?2:1;if(d>=s.maxHp)s.death.f=3;rollLine(`${src||'Damage'} while unconscious → ${crit?'two death save failures':'a death save failure'} (${Math.min(3,s.death.f)}/3)`,false);return checkDeath()}
+  s.hp-=d;
+  if(s.hp<=0){
+    if(-s.hp>=s.maxHp){s.hp=0;return die('massive damage')}
+    if(s.race==='Half-Orc'&&!s.relentless){s.relentless=true;s.hp=1;add('dm','<p><b>Relentless Endurance!</b> You refuse to fall, staying on your feet with 1 HP.</p>');G.pending.push('[STATUS] Half-Orc Relentless Endurance triggered: dropped to 1 HP instead of 0.');return}
+    s.hp=0;s.death={s:0,f:0};s.stable=false;add('sys','You fall unconscious');
+  }
+}
+function healPlayer(n){const s=S();if(n<=0||G.over)return 0;const b=s.hp;s.hp=Math.min(s.maxHp,s.hp+n);if(b<=0&&s.hp>0){s.death={s:0,f:0};s.stable=false;add('dm','<p>Your eyes flutter open — you are conscious again!</p>')}return s.hp-b}
+function checkDeath(){const s=S();if(s.death.f>=3)die('failed death saves')}
+function die(why){G.over=true;G.roll=null;G.suggestions=[];add('sys','💀 You have died');add('dm',`<p><i>${esc(S().name)}'s story ends here (${why}). Use <b>↶ Undo</b> to rewind a turn, or start a <b>New Campaign</b>.</i></p>`)}
+
+/* ============ AI TURN ============ */
+function snapshot(){UNDO.push(JSON.stringify(G));if(UNDO.length>8)UNDO.shift()}
+function trimHistory(){let h=G.history.slice(-24);while(h.length&&h[0].role!=='user')h=h.slice(1);return h}
+function splitState(full){
+  const i=full.indexOf('###STATE###');let narr=i>=0?full.slice(0,i):full,raw=i>=0?full.slice(i+11):'';
+  if(i<0){const m=full.match(/```(?:json)?\s*(\{[\s\S]*\})\s*```\s*$/);if(m){narr=full.slice(0,m.index);raw=m[1]}}
+  let st=null;const a=raw.indexOf('{'),b=raw.lastIndexOf('}');
+  if(a>=0&&b>a){try{st=JSON.parse(raw.slice(a,b+1))}catch(e){st=null}}
+  return[narr.trim(),st];
+}
+function visible(full){const i=full.indexOf('###STATE###');let t=i>=0?full.slice(0,i):full;return t.replace(/#{1,3}[A-Z]*$/,'')}
+async function send(text,opts={}){
+  if(busy||!G)return;
+  if(G.over&&!opts.force)return;
+  if(!opts.preSnap)snapshot();
+  const content=[...G.pending,text].filter(Boolean).join('\n');
+  G.pending=[];
+  if(opts.show!==false)add('you',esc(opts.label||text));
+  G.history.push({role:'user',content});
+  G.roll=null;G.suggestions=[];
+  busy=true;render();
+  const bubble=draw('dm thinking','');
+  try{
+    const res=await fetch('/api/dm',{method:'POST',headers:{'content-type':'application/json','x-game-password':localStorage.getItem(PWKEY)||''},
+      body:JSON.stringify({sheet:sheetForAI(),notes:G.notes,setting:G.setting,messages:trimHistory()})});
+    if(!res.ok){let m='';try{m=(await res.json()).error}catch(e){}
+      if(res.status===404)m='The AI backend was not found. The game must be deployed to Netlify with its function (see README) — it will not work when opened as a plain file or uploaded with drag-and-drop.';
+      throw new Error(m||`Server error ${res.status}`)}
+    const reader=res.body.getReader(),dec=new TextDecoder();let full='';
+    while(true){const{done,value}=await reader.read();if(done)break;full+=dec.decode(value,{stream:true});bubble.innerHTML=md(visible(full));logEl.scrollTop=logEl.scrollHeight}
+    if(full.includes('###ERROR###'))throw new Error(full.split('###ERROR###')[1].trim()||'The AI stream failed.');
+    const[narr,st]=splitState(full);
+    if(!narr&&!st)throw new Error('The AI returned an empty reply.');
+    bubble.remove();busy=false;
+    add('dm',md(narr||'…'));
+    G.history.push({role:'assistant',content:full});
+    applyState(st);
+  }catch(e){
+    bubble.remove();busy=false;
+    G=JSON.parse(UNDO.pop());redrawLog();
+    draw('err',`⚠ ${esc(e.message)}<br><small>Your turn was not used — you can try again.</small>`);
+    if(opts.show!==false&&!opts.label)$('#in').value=text;
+  }
+  render();save();
+}
+function applyState(st){
+  const s=S();
+  if(!st){G.suggestions=['Look around','Continue'];return}
+  if(st.scene)G.scene=String(st.scene).slice(0,80);
+  if(typeof st.notes==='string'&&st.notes.trim())G.notes=st.notes.slice(0,3000);
+  if(Array.isArray(st.enemies))G.enemies=st.enemies.filter(e=>e&&e.name).slice(0,8).map(e=>({name:String(e.name).slice(0,40),hp:Math.max(0,Math.round(+e.hp||0)),max:Math.max(1,Math.round(+e.max_hp||+e.hp||1)),ac:+e.ac||10}));
+  const p=st.player||{};
+  if(p.restore==='long'){s.hp=Math.max(s.hp,s.maxHp);s.slots=maxSlots(s);s.death={s:0,f:0};s.stable=false;add('roll','🌙 Long rest: HP and spell slots fully restored.')}
+  else if(p.restore==='short'){const c=CLASSES[s.cls];const r=rollExpr(`1d${c.hd}`);const h=healPlayer(Math.max(1,r.total+mod(s.stats.CON)));let x='';
+    if(c.type==='pact'){s.slots=maxSlots(s);x=' Pact slots restored.'}
+    if(s.cls==='Wizard'&&!s.arcaneUsed&&s.slots<maxSlots(s)){const n=Math.min(maxSlots(s)-s.slots,Math.max(1,Math.ceil(s.lvl/2)));s.slots+=n;s.arcaneUsed=true;x+=` Arcane Recovery: +${n} slot(s).`}
+    add('roll',`⛺ Short rest: hit die ${r.text}${fmt(mod(s.stats.CON))} → +${h} HP.${x}`)}
+  if(p.restore==='long')s.arcaneUsed=false;
+  if(p.heal){const r=rollExpr(p.heal);const h=healPlayer(r.total);if(h>0)add('roll',`💚 Healing ${esc(String(p.heal))}${/d/.test(String(p.heal))?` [${r.text}]`:''} → <b>+${h} HP</b>`)}
+  if(p.damage){const r=rollExpr(p.damage);if(r.total>0){add('roll',`💥 Damage ${esc(String(p.damage))}${/d/.test(String(p.damage))?` [${r.text}]`:''} → <b>${r.total}</b>`);applyDamage(r.total,false,'Damage');G.pending.push(`[DAMAGE TAKEN] ${r.total} (HP now ${s.hp}/${s.maxHp}).`)}}
+  const xp=Math.round(+p.xp||0);if(xp>0){s.xp+=xp;add('roll',`✨ +${xp} XP`)}
+  const gold=Math.round(+p.gold||0);if(gold){s.gold=Math.max(0,s.gold+gold);add('roll',`💰 ${gold>0?'+':''}${gold} gold`)}
+  if(Array.isArray(p.add_items))p.add_items.slice(0,10).forEach(it=>{if(it&&typeof it==='string'){s.items.push(it.slice(0,60));add('roll',`🎒 Gained: ${esc(it)}`)}});
+  if(Array.isArray(p.remove_items))p.remove_items.forEach(it=>{const i=s.items.findIndex(x=>x.toLowerCase()===String(it).toLowerCase());if(i>=0){s.items.splice(i,1);add('roll',`🎒 Removed: ${esc(it)}`)}});
+  const us=Math.round(+p.use_slot||0);if(us>0&&CLASSES[s.cls].type){s.slots=Math.max(0,s.slots-us)}
+  if(Array.isArray(p.conditions))s.conditions=p.conditions.filter(x=>typeof x==='string').slice(0,8);
+  // enemy attacks: the app rolls them
+  if(Array.isArray(st.enemy_attacks)&&st.enemy_attacks.length&&!G.over){
+    for(const a of st.enemy_attacks.slice(0,8)){
+      if(G.over)break;
+      const bonus=Math.round(+a.bonus||0),r1=rnd(20),r2=a.mode&&a.mode!=='normal'?rnd(20):null;
+      const v=r2===null?r1:(a.mode==='advantage'?Math.max(r1,r2):Math.min(r1,r2));
+      const tot=v+bonus,crit=v===20,hit=crit||(v!==1&&tot>=s.ac)||(s.hp<=0&&v!==1);
+      let dmg=0,dt='';if(hit){const r=rollExpr(a.damage||'1d6',crit||(s.hp<=0));dmg=r.total;dt=r.text}
+      rollLine(`${esc(a.attacker||'Enemy')} attacks: d20(${r1}${r2!==null?', '+r2:''}) ${fmt(bonus)} = <b>${tot}</b> vs AC ${s.ac}${crit?' — CRITICAL':''}${hit?` → ${dmg} damage [${dt}]`:' → miss'}`,!hit);
+      G.pending.push(`[ENEMY ATTACK] ${a.attacker}: d20=${v}${fmt(bonus)}=${tot} vs AC ${s.ac} → ${crit?'CRITICAL HIT':hit?'HIT':'MISS'}${hit?` for ${dmg} damage`:''}.`);
+      if(hit)applyDamage(dmg,crit,a.attacker);
+    }
+    if(!G.over)G.pending.push(`[STATUS] Player HP now ${s.hp}/${s.maxHp}${s.hp<=0?' — UNCONSCIOUS (death saves needed)':''}.`);
+  }
+  if(G.over)return;
+  checkLevel();
+  const r=st.roll;
+  if(r&&typeof r==='object'&&['check','save','attack','damage','death'].includes(r.type)&&!(r.type==='death'&&(s.hp>0||s.stable)))G.roll=r;
+  if(s.hp<=0&&!s.stable)G.roll={type:'death',label:'Death saving throw'};
+  G.suggestions=Array.isArray(st.suggestions)?st.suggestions.filter(x=>typeof x==='string').slice(0,4):[];
+}
+
+/* ============ PLAYER ROLLS ============ */
+function d20(mode){const lucky=S().race==='Halfling';const one=()=>{let r=rnd(20);if(lucky&&r===1)r=rnd(20);return r};const a=one();if(!mode||mode==='normal')return{v:a,s:`d20(${a})`};const b=one();const v=mode==='advantage'?Math.max(a,b):Math.min(a,b);return{v,s:`d20(${a}, ${b} ${mode==='advantage'?'adv':'dis'})`}}
+function doRoll(){
+  const r=G.roll,s=S(),c=CLASSES[s.cls],pb=profB(s.lvl);if(!r||busy)return;
+  snapshot();
+  const label=String(r.label||'Roll').slice(0,60);
+  let line='',msg='';
+  if(r.type==='death'){
+    const v=rnd(20);let out;
+    if(v===20){s.hp=1;s.death={s:0,f:0};out='NATURAL 20 — you regain 1 HP and wake up!';add('roll',`🎲 Death save: d20(${v}) → <span class="ok">${out}</span>`)}
+    else{if(v===1)s.death.f+=2;else if(v>=10)s.death.s++;else s.death.f++;
+      out=v===1?'natural 1: two failures':v>=10?'success':'failure';
+      if(s.death.s>=3){s.stable=true;out+=' — you are STABLE (unconscious at 0 HP)'}
+      rollLine(`Death save: d20(${v}) → ${out} (successes ${s.death.s}/3, failures ${Math.min(3,s.death.f)}/3)`,v>=10)}
+    msg=`[ROLL] Death saving throw: d20=${v} → ${out}. Totals: ${s.death.s} successes, ${Math.min(3,s.death.f)} failures.`;
+    G.roll=null;checkDeath();
+    if(G.over){G.pending.push(msg);save();render();return send('[DEATH] The character has died. Narrate their death and a short epilogue. Use roll null and empty suggestions.',{show:false,force:true,preSnap:true})}
+    return send(msg,{show:false,preSnap:true});
+  }
+  if(r.type==='damage'){const x=rollExpr(r.damage||'1d6');add('roll',`🎲 ${esc(label)}: ${esc(r.damage||'1d6')} [${x.text}] = <b>${x.total}</b>`);G.roll=null;return send(`[ROLL] ${label}: ${r.damage||'1d6'} → ${x.total} damage${r.target?' to '+r.target:''}.`,{show:false,preSnap:true})}
+  const ab=STATS.includes(String(r.ability).toUpperCase())?String(r.ability).toUpperCase():(r.type==='attack'?c.weapon.stat:'WIS');
+  const roll=d20(r.mode);
+  if(r.type==='attack'){
+    const foe=G.enemies.find(e=>r.target&&e.name.toLowerCase()===String(r.target).toLowerCase());
+    const ac=+r.ac||(foe&&foe.ac)||12;const b=mod(s.stats[ab])+(r.proficient===false?0:pb);
+    const tot=roll.v+b,crit=roll.v===20,hit=crit||(roll.v!==1&&tot>=ac);
+    let dtxt='';let dmg=0;
+    if(hit){const dice=r.damage||`${c.weapon.dmg}${fmt(mod(s.stats[c.weapon.stat]))}`;const x=rollExpr(dice,crit);dmg=x.total;dtxt=` → <b>${dmg} damage</b> [${x.text}]`}
+    rollLine(`${esc(label)}${r.target?' → '+esc(r.target):''}: ${roll.s} ${fmt(b)} = <b>${tot}</b> vs AC ${ac}${crit?' — CRITICAL!':''}${dtxt}`,hit);
+    msg=`[ROLL] ${label}${r.target?' against '+r.target:''}: d20=${roll.v}${fmt(b)}=${tot} vs AC ${ac} → ${crit?'CRITICAL HIT':hit?'HIT':roll.v===1?'MISS (natural 1)':'MISS'}${hit?` for ${dmg} damage`:''}.`;
+  }else{
+    let prof=0,why='';
+    if(r.type==='save'){if(c.saves.includes(ab)){prof=pb;why=', proficient'}}
+    else{const sk=Object.keys(SKILLS).find(k=>r.skill&&k.toLowerCase()===String(r.skill).toLowerCase());
+      if(sk&&(c.exp||[]).includes(sk)){prof=pb*2;why=', expertise'}else if((sk&&c.skills.includes(sk))||r.proficient===true){prof=pb;why=', proficient'}}
+    const b=mod(s.stats[ab])+prof,tot=roll.v+b,dc=+r.dc||0,ok=dc?tot>=dc:undefined;
+    rollLine(`${esc(label)} (${ab}${why}): ${roll.s} ${fmt(b)} = <b>${tot}</b>${dc?` vs DC ${dc}`:''}${roll.v===20?' — natural 20!':roll.v===1?' — natural 1…':''}`,ok);
+    msg=`[ROLL] ${label} (${r.type==='save'?ab+' saving throw':ab+(r.skill?' / '+r.skill:'')+' check'}): d20=${roll.v}${fmt(b)}=${tot}${dc?` vs DC ${dc} → ${ok?'SUCCESS':'FAILURE'}`:''}${roll.v===20?' (natural 20)':roll.v===1?' (natural 1)':''}.`;
+  }
+  G.roll=null;send(msg,{show:false,preSnap:true});
+}
+function drinkPotion(){
+  const s=S();const i=s.items.findIndex(x=>/healing potion/i.test(x));if(i<0||busy||s.hp<=0)return;
+  snapshot();
+  s.items.splice(i,1);const r=rollExpr('2d4+2');const h=healPlayer(r.total);
+  add('roll',`🧪 Healing Potion: 2d4+2 [${r.text}] → <b>+${h} HP</b>`);
+  send(`[ACTION] I drink a Healing Potion and regain ${h} HP (now ${s.hp}/${s.maxHp}). This uses my action.`,{label:'I drink a healing potion.',preSnap:true});
+}
+
+/* ============ UI ============ */
+function render(){
+  renderSheet();
+  $('#scene').textContent=G&&G.scene?'📍 '+G.scene:'';
+  const box=$('#controls');box.innerHTML='';
+  const btn=(label,cls,fn,dis)=>{const b=document.createElement('button');b.className=cls;b.textContent=label;b.disabled=!!dis;b.onclick=fn;box.appendChild(b);return b};
+  $('#sendBtn').disabled=busy||!G||G.over;$('#undoBtn').disabled=busy||!UNDO.length;
+  if(!G){btn('✦ Start a campaign','chip',openCreator);return}
+  if(busy){const s=document.createElement('span');s.className='hint';s.textContent='The Dungeon Master is weaving the tale…';box.appendChild(s);return}
+  if(G.over){btn('↶ Undo last turn','chip',undo,!UNDO.length);btn('✦ New campaign','chip',openCreator);return}
+  const r=G.roll,s=S();
+  if(r){const t=r.type==='attack'?`🎲 Roll ${r.label||'attack'}${r.ac?` (AC ${r.ac})`:''}`:r.type==='death'?'🎲 Roll death save':r.type==='damage'?`🎲 Roll ${r.label||'damage'} (${r.damage||'1d6'})`:`🎲 Roll ${r.label||'check'}${r.dc?` (DC ${r.dc})`:''}${r.mode&&r.mode!=='normal'?' — '+r.mode:''}`;btn(t,'rollbtn',doRoll)}
+  if(s.hp<=0&&!s.stable)return;
+  G.suggestions.forEach(x=>btn(x,'chip',()=>send(x)));
+  const pots=s.items.filter(x=>/healing potion/i.test(x)).length;
+  if(pots&&s.hp<s.maxHp&&s.hp>0)btn(`🧪 Drink potion (${pots})`,'chip',drinkPotion);
+}
+function renderSheet(){
+  const el=$('#sheet');
+  if(!G){el.innerHTML='<p class="muted">No hero yet.</p>';return}
+  const s=S(),c=CLASSES[s.cls],next=XPN[s.lvl+1],prev=XPN[s.lvl]||0,pb=profB(s.lvl);
+  const xpPct=next?Math.min(100,(s.xp-prev)/(next-prev)*100):100;
+  let h=`<div class="hname">${esc(s.name)}</div><div class="muted">Level ${s.lvl} ${s.race} ${s.cls}</div>
+  <div class="bar hp"><i style="width:${Math.max(0,s.hp/s.maxHp*100)}%"></i><span>HP ${s.hp} / ${s.maxHp}${s.hp<=0?(s.stable?' — stable':` — dying (✔${s.death.s} ✘${s.death.f})`):''}</span></div>
+  <div class="bar xp"><i style="width:${xpPct}%"></i><span>XP ${s.xp}${next?' / '+next:' (max)'}</span></div>
+  <div class="kv"><div><span>AC</span><b>${s.ac}</b></div><div><span>PROF</span><b>+${pb}</b></div><div><span>GOLD</span><b>${s.gold}</b></div><div><span>INIT</span><b>${fmt(mod(s.stats.DEX))}</b></div></div>
+  <div class="statgrid">${STATS.map(k=>`<div><span>${k}${c.saves.includes(k)?' <span class="sv">●</span>':''}</span><b>${s.stats[k]}</b><small>${fmt(mod(s.stats[k]))}</small></div>`).join('')}</div>`;
+  if(s.conditions.length)h+=`<div style="margin-top:8px">${s.conditions.map(x=>`<span class="tag warn">${esc(x)}</span>`).join('')}</div>`;
+  if(G.enemies.length)h+='<h4>Foes</h4>'+G.enemies.map(e=>`<div class="bar foe"><i style="width:${Math.min(100,e.hp/e.max*100)}%"></i><span>${esc(e.name)} · AC ${e.ac} · ${e.hp}/${e.max}</span></div>`).join('');
+  if(c.type)h+=`<h4>Spells · DC ${8+pb+mod(s.stats[c.cast])} · ${fmt(pb+mod(s.stats[c.cast]))} hit</h4><div class="pips" title="Spell slots">${'●'.repeat(s.slots)}${'○'.repeat(Math.max(0,maxSlots(s)-s.slots))}${maxSlots(s)?'':'<span class="muted" style="font-size:14px;letter-spacing:0">slots at level 2</span>'}</div><div>${c.spells.map(x=>`<span class="tag">${x}</span>`).join('')}</div>`;
+  h+=`<h4>Skills</h4><div>${c.skills.map(x=>`<span class="tag ${(c.exp||[]).includes(x)?'on':''}">${x} ${fmt(mod(s.stats[SKILLS[x]])+pb*((c.exp||[]).includes(x)?2:1))}</span>`).join('')}</div>`;
+  h+=`<h4>Features</h4><ul>${c.features.map(f=>`<li>${esc(f)}</li>`).join('')}<li>${esc(s.race)}: ${esc(RACES[s.race].t)}</li></ul>`;
+  h+=`<h4>Inventory</h4><ul>${groupItems(s.items).map(([n,q])=>`<li>${esc(n)}${q>1?` ×${q}`:''}</li>`).join('')||'<li class="muted">Empty</li>'}</ul>`;
+  if(G.notes)h+=`<h4>Journal</h4><details><summary>The DM's campaign notes</summary><p>${esc(G.notes)}</p></details>`;
+  el.innerHTML=h;
+}
+function undo(){if(busy||!UNDO.length)return;G=JSON.parse(UNDO.pop());redrawLog();draw('sys','↶ Rewound one turn');render();save()}
+
+/* ============ CREATOR ============ */
+let CR=null;
+function openCreator(){CR={name:pick(NAMES),race:'Human',cls:'Fighter',base:rollArray(),setting:0,custom:'',tone:'Heroic',diff:'Standard',backstory:''};drawCreator();$('#creator').classList.add('open')}
+function drawCreator(){
+  const st=finalStats(CR),cl=CLASSES[CR.cls];const tmp={cls:CR.cls,stats:st};
+  const canCancel=!!G;
+  $('#creatorBody').innerHTML=`<h2>Begin a New Tale</h2><p class="sub">Create your hero. The AI Dungeon Master will do the rest.</p>
+  <label>Name</label><input id="cName" maxlength="30" value="${esc(CR.name)}">
+  <label>Race</label><div class="choices">${Object.keys(RACES).map(r=>`<button class="choice ${r===CR.race?'sel':''}" data-race="${r}"><b>${r}</b><small>${RACES[r].t}</small></button>`).join('')}</div>
+  <label>Class</label><div class="choices">${Object.keys(CLASSES).map(c=>`<button class="choice ${c===CR.cls?'sel':''}" data-cls="${c}"><b>${c}</b><small>${CLASSES[c].d}</small></button>`).join('')}</div>
+  <label>Ability Scores (4d6, drop lowest) <button class="mini" id="reroll">🎲 Reroll</button></label>
+  <div class="statgrid">${STATS.map(s=>`<div><span>${s}</span><b>${st[s]}</b><small>${fmt(mod(st[s]))}</small></div>`).join('')}</div>
+  <label>Adventure</label><div class="choices">${SETTINGS.map((x,i)=>`<button class="choice ${i===CR.setting?'sel':''}" data-set="${i}"><b>${x.k}</b><small>${x.t||'Describe your own world below.'}</small></button>`).join('')}</div>
+  ${SETTINGS[CR.setting].k==='Custom'?`<textarea id="cCustom" maxlength="900" placeholder="e.g. A steampunk city floating above the clouds, where I'm a disgraced sky-knight hunting the pirates who framed me…">${esc(CR.custom)}</textarea>`:''}
+  <div class="two"><div><label>Tone</label><select id="cTone">${['Heroic','Dark & gritty','Lighthearted & funny','Epic & mysterious'].map(x=>`<option ${x===CR.tone?'selected':''}>${x}</option>`).join('')}</select></div>
+  <div><label>Difficulty</label><select id="cDiff">${['Story (forgiving)','Standard','Hardcore (deadly)'].map(x=>`<option ${x.startsWith(CR.diff)?'selected':''}>${x}</option>`).join('')}</select></div></div>
+  <label>Backstory (optional)</label><textarea id="cBack" maxlength="600" placeholder="Who are you, and why are you adventuring?">${esc(CR.backstory)}</textarea>
+  <div class="row"><span class="preview">HP ${hpFor(cl,st,1)+(CR.race==='Dwarf'?1:0)} · AC ${calcAC({cls:CR.cls,stats:st})}</span>${canCancel?'<button class="ghost" id="cCancel">Cancel</button>':''}<button class="primary" id="cGo">Begin Adventure ⚔</button></div>`;
+  const keep=()=>{CR.name=$('#cName').value;CR.tone=$('#cTone').value;CR.diff=$('#cDiff').value.split(' ')[0];CR.backstory=$('#cBack').value;if($('#cCustom'))CR.custom=$('#cCustom').value};
+  document.querySelectorAll('[data-race]').forEach(b=>b.onclick=()=>{keep();CR.race=b.dataset.race;drawCreator()});
+  document.querySelectorAll('[data-cls]').forEach(b=>b.onclick=()=>{keep();CR.cls=b.dataset.cls;drawCreator()});
+  document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{keep();CR.setting=+b.dataset.set;drawCreator()});
+  $('#reroll').onclick=()=>{keep();CR.base=rollArray();drawCreator()};
+  $('#cGo').onclick=()=>{keep();const set=SETTINGS[CR.setting];if(set.k==='Custom'&&!CR.custom.trim()){$('#cCustom').focus();$('#cCustom').placeholder='Please describe your world first ✍';return}
+    $('#creator').classList.remove('open');startCampaign()};
+  if(canCancel)$('#cCancel').onclick=()=>$('#creator').classList.remove('open');
+}
+function startCampaign(){
+  const set=SETTINGS[CR.setting];
+  const sheet=makeSheet(CR);
+  G={sheet,history:[],notes:'',setting:`${set.k==='Custom'?CR.custom.trim():set.t}\nTone: ${CR.tone}. Difficulty: ${CR.diff}${CR.diff==='Story'?' — be forgiving; defeat should rarely mean death':CR.diff==='Hardcore'?' — the world is deadly and does not pull punches':''}.`,
+     enemies:[],roll:null,suggestions:[],pending:[],log:[],scene:'',over:false};
+  UNDO=[];logEl.innerHTML='';
+  add('sys',`${esc(sheet.name)} · ${sheet.race} ${sheet.cls}`);
+  render();
+  send(`[NEW CAMPAIGN] Begin the adventure. Open with an evocative scene that grounds my character in the setting, weave in my backstory if I gave one, and present a clear hook. Keep it to about 150–220 words. Do not request a roll in this first reply.`,{show:false,force:true});
+}
+
+/* ============ WIRING ============ */
+const inp=$('#in');
+$('#f').onsubmit=e=>{e.preventDefault();const v=inp.value.trim();if(!v||busy||!G||G.over)return;inp.value='';inp.style.height='';
+  const dm_=v.match(/^\/?roll\s+(.+)$/i);if(dm_){freeRoll(dm_[1]);return}send(v)};
+inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#f').requestSubmit()}});
+inp.addEventListener('input',()=>{inp.style.height='';inp.style.height=Math.min(140,inp.scrollHeight)+'px'});
+function freeRoll(expr){if(!G)return;const r=rollExpr(expr);if(!/d/i.test(expr)){draw('err',`Try something like <b>/roll 2d6+3</b>.`);return}add('roll',`🎲 ${esc(expr)}: ${r.text} = <b>${r.total}</b>`);save()}
+['d4','d6','d8','d10','d12','d20','d100'].forEach(d=>{const b=document.createElement('button');b.textContent=d;b.onclick=()=>freeRoll(d);$('#dice').appendChild(b)});
+$('#dice').insertAdjacentHTML('beforeend','<span class="tip">Tip: ((double parentheses)) asks the DM out of character</span>');
+$('#newBtn').onclick=openCreator;$('#undoBtn').onclick=undo;
+$('#sheetBtn').onclick=()=>$('#aside').classList.add('open');$('#closeSheet').onclick=()=>$('#aside').classList.remove('open');
+$('#setBtn').onclick=()=>{$('#pwIn').value=localStorage.getItem(PWKEY)||'';$('#settings').classList.add('open')};
+$('#setClose').onclick=()=>{try{localStorage.setItem(PWKEY,$('#pwIn').value)}catch(e){}$('#settings').classList.remove('open')};
+$('#exportBtn').onclick=()=>{if(!G)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({G})],{type:'application/json'}));a.download=`${S().name.replace(/[^\w-]+/g,'_')}-campaign.json`;a.click()};
+$('#importBtn').onclick=()=>$('#importFile').click();
+$('#importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.G||!d.G.sheet)throw 0;G=d.G;UNDO=[];redrawLog();draw('sys','Campaign loaded');render();save();$('#settings').classList.remove('open')}catch(err){alert('That file is not a valid save.')}};
+if(load()){redrawLog();if(G.over)G.roll=null;render()}
+else{render();draw('dm','<p><b>Welcome, traveller.</b> I am an AI Dungeon Master. Create a hero and choose a world, and we will tell a story together. You can do anything you can describe, and the dice decide how it goes.</p>');openCreator()}
+</script>
+</body>
+</html>
